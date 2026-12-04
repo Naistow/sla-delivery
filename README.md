@@ -70,10 +70,10 @@ docker compose up -d --build api
 ## 4. Как запустить автотесты и линтер
 
 ```bash
-# Модульные и адаптерные тесты без запуска СУБД (23 теста)
+# Модульные и адаптерные тесты без запуска СУБД (32 теста)
 docker compose run --rm --no-deps app pytest -v
 
-# Интеграционные тесты на живой базе SQL Server (все 25 тестов)
+# Интеграционные тесты на живой базе SQL Server (все 34 теста)
 docker compose up -d --wait db
 docker compose run --rm -e RUN_DB_TESTS=1 app python -m app.main init
 docker compose run --rm -e RUN_DB_TESTS=1 app pytest -v
