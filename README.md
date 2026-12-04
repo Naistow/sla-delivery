@@ -13,7 +13,7 @@
 | **Расчёт и правила** | Расчёт опоздания `delay_min`, статуса `sla_met`, классификация алертов (`WARNING` / `CRITICAL`) и расчёт `% соблюдения SLA` по зонам | `evaluate_sla()` в `app/validate.py`, `evaluate_alert()` в `integration/rules.py`, `REPORT_SQL` |
 | **Хранение** | Таблицы `dbo.delivery_zone`, `dbo.shipment_event`, `dbo.sla_alert`, `dbo.rejected_event` в Microsoft SQL Server 2022 + `InMemoryRepository` | `db/init.sql`, `app/db.py`, `integration/repository.py` |
 | **Отчёт, алерты и дашборд** | Консольная таблица SLA, выгрузка сводки `exchange/svodka_sla_dlya_1c.csv` для 1С, JSON API `/shipments/summary`, `/alerts` и HTML-дашборд `/dashboard` | `cmd_report()`, `cmd_export1c()` в `app/main.py`, `integration/api.py` |
-| **Автотесты и CI/CD** | Модульные, параметризованные, адаптерные и интеграционные тесты (`pytest`), проверка стиля (`flake8`), конвейер GitLab CI | `tests/`, `.gitlab-ci.yml` |
+| **Автотесты и CI/CD** | Модульные, параметризованные, адаптерные и интеграционные тесты (`pytest`), проверка стиля (`flake8`), GitHub Actions и конфигурация GitLab CI | `tests/`, `.gitlab-ci.yml` |
 
 ### Схема архитектуры (Mermaid)
 
@@ -37,19 +37,20 @@ flowchart LR
 
 - **Docker Desktop** (с включённым WSL 2 на Windows; выделить не менее 3–4 ГБ ОЗУ для контейнера SQL Server)
 - **Visual Studio Code** (рекомендуемые расширения описаны в `.vscode/extensions.json`)
-- **Git** (для клонирования и работы с GitLab)
+- **Git** (для клонирования и работы с GitHub)
 - **Python 3.10+** (при локальном запуске вне контейнера)
 
 ## 3. Как запустить проект с нуля (проверка чистого клона)
 
 ```bash
-git clone <адрес_репозитория> check
+git clone https://github.com/Naistow/sla-delivery.git check
 cd check
 cp .env.example .env
-docker compose up --build --abort-on-container-exit
+# Задайте в .env собственный пароль DB_PASSWORD перед первым запуском.
+docker compose up --build --exit-code-from app
 ```
 
-При запуске `docker compose up --build --abort-on-container-exit` автоматически поднимается контейнер `db` (Microsoft SQL Server 2022), дожидается статуса `healthy`, после чего контейнер `app` выполняет полный сквозной сценарий (`run-all`):
+При запуске `docker compose up --build --exit-code-from app` автоматически поднимается контейнер `db` (Microsoft SQL Server 2022), дожидается статуса `healthy`, после чего контейнер `app` выполняет полный сквозной сценарий (`run-all`):
 1. `init` — применяет идемпотентную схему `db/init.sql` (создаёт базу `sla_delivery` и 4 таблицы).
 2. `import1c` — загружает справочник зон доставки из `exchange/spravochnik_zon.csv`.
 3. `ingest` — генерирует поток из 200 доставок, отсеивает некорректные записи в `dbo.rejected_event`, сохраняет валидные в `dbo.shipment_event` и создаёт алерты в `dbo.sla_alert`.
@@ -59,7 +60,7 @@ docker compose up --build --abort-on-container-exit
 ### Запуск веб-сервиса и дашборда FastAPI
 
 ```bash
-docker compose up -d db api
+docker compose up -d --build api
 ```
 
 После запуска откройте в браузере:
@@ -73,7 +74,7 @@ docker compose up -d db api
 docker compose run --rm --no-deps app pytest -v
 
 # Интеграционные тесты на живой базе SQL Server (все 25 тестов)
-docker compose up -d db
+docker compose up -d --wait db
 docker compose run --rm -e RUN_DB_TESTS=1 app python -m app.main init
 docker compose run --rm -e RUN_DB_TESTS=1 app pytest -v
 
@@ -107,7 +108,7 @@ sla_delivery_project/
     spravochnik_zon.csv         # Образец выгрузки справочника зон доставки из 1С
     1c_obrabotka_obmen.bsl      # Код внешней обработки и HTTP-сервиса для 1С:Предприятие 8.3
   tests/                        # Автотесты (ядро, граничные случаи, HTTP-клиент, FastAPI, MSSQL)
-  .gitlab/                      # Шаблоны Merge Request и Issue для GitLab
+  .github/                      # GitHub Actions и шаблоны GitHub
   .vscode/                      # Задачи (tasks.json) и расширения (extensions.json) для VS Code
   Dockerfile                    # Рецепт сборки Docker-образа приложения
   docker-compose.yml            # Оркестрация контейнеров db, app и api
@@ -131,3 +132,14 @@ sla_delivery_project/
 2. `dbo.shipment_event` — принятые события доставки (`order_no`, `zone_id` FK, `planned_min`, `actual_min`, `delay_min`, `sla_met`, `delivered_at`).
 3. `dbo.sla_alert` — сработавшие алерты при нарушении SLA (`shipment_id` FK, `zone_code`, `severity`, `alert_message`, `created_at`).
 4. `dbo.rejected_event` — отклонённые записи с указанием причины (`order_no`, `zone_code`, `raw_value`, `delivered_at`, `reason`).
+<!-- Материалы для защиты -->
+
+
+
+## 7. Библиотеки и автоматические проверки
+
+FastAPI 0.115.0 и Pydantic 2.9.2 обслуживают HTTP-запросы. Uvicorn 0.30.6 запускает ASGI-приложение. Драйвер pymssql 2.3.1 подключает SQL Server. Клиент requests 2.32.3 используется в отдельном адаптере справочника 1С. Сквозной сценарий загружает справочник из CSV. pytest 8.3.3 запускает тесты, HTTPX 0.27.2 используется тестовым клиентом FastAPI, flake8 7.1.1 проверяет стиль.
+
+GitHub Actions запускает flake8 и pytest при push и pull request. Тесты с живой базой запускаются командами из раздела 4. GitLab-конфигурация сохранена в `.gitlab-ci.yml`.
+
+Внутри Compose SQL Server доступен по адресу `db:1433`. Для подключения с Windows используйте `localhost,14330` и пароль из `.env`. Схема рассчитана на базу `sla_delivery`. Команда `docker compose --profile web down` останавливает стенд и сохраняет данные в томе.

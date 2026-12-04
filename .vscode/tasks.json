@@ -4,13 +4,13 @@
     {
       "label": "Запустить всё (сквозной сценарий SLA)",
       "type": "shell",
-      "command": "docker compose up --build --abort-on-container-exit",
+      "command": "docker compose up --build --exit-code-from app",
       "group": "build"
     },
     {
       "label": "Остановить всё",
       "type": "shell",
-      "command": "docker compose down"
+      "command": "docker compose --profile web down"
     },
     {
       "label": "Тесты",
