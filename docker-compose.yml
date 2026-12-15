@@ -32,15 +32,16 @@ services:
         condition: service_healthy
 
   api:
+    profiles: ["web"]
     build: .
-    command: ["uvicorn", "integration.server:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["sh", "-c", "python -m app.main init && exec uvicorn integration.server:app --host 0.0.0.0 --port 8000"]
     environment:
       DB_HOST: db
       DB_PORT: "1433"
       DB_NAME: ${DB_NAME:-sla_delivery}
       DB_USER: ${DB_USER:-sa}
       DB_PASSWORD: ${DB_PASSWORD}
-      DIRECTORY_URL: ${DIRECTORY_URL:-http://localhost:8080/1c_base/hs}
+      DIRECTORY_URL: ${DIRECTORY_URL:-http://host.docker.internal:8080/1c_base/hs}
     ports:
       - "8000:8000"
     depends_on:

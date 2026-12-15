@@ -93,6 +93,7 @@ class MssqlRepository:
         cur.execute(
             "INSERT INTO dbo.shipment_event "
             "(order_no, zone_id, courier_code, planned_min, actual_min, delay_min, distance_km, sla_met, delivered_at) "
+            "OUTPUT INSERTED.id "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 reading.order_no,
@@ -107,7 +108,6 @@ class MssqlRepository:
             ),
         )
         if alert is not None:
-            cur.execute("SELECT SCOPE_IDENTITY()")
             shipment_id = int(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO dbo.sla_alert (shipment_id, zone_code, severity, alert_message, created_at) "

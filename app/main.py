@@ -121,6 +121,7 @@ def cmd_ingest(count: int, seed: int) -> None:
                 "INSERT INTO dbo.shipment_event "
                 "(order_no, zone_id, courier_code, planned_min, actual_min,"
                 "delay_min, distance_km, sla_met, delivered_at) "
+                "OUTPUT INSERTED.id "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     order_no,
@@ -134,7 +135,6 @@ def cmd_ingest(count: int, seed: int) -> None:
                     ts_naive,
                 ),
             )
-            cur.execute("SELECT SCOPE_IDENTITY()")
             shipment_id = int(cur.fetchone()[0])
             ok_cnt += 1
 
